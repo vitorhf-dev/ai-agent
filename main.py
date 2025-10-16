@@ -27,5 +27,5 @@ response = client.models.generate_content(
 if "--verbose" in user_prompt:
     print(f"User prompt: {user_prompt}")
     print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-    print(f"Response tokens: {response.usage_metadata.candidates_token_count}\n")
+    print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
 print(response.text)
