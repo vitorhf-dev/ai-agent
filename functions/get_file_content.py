@@ -1,5 +1,8 @@
 import os
 from config import MAX_CHARS
+from google.genai import types
+from functions import *
+
 
 def get_file_content(working_directory, file_path):
     abs_workdir = os.path.abspath(working_directory)

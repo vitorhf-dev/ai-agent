@@ -5,8 +5,10 @@ from functions.run_python_file import run_python_file
 if __name__ == "__main__":
     r1 = run_python_file("calculator", "../main.py")
     print(r1)
+    
     r2 = run_python_file("calculator", "nonexistent.py")
     print(r2)
+    
     r3 = run_python_file("calculator", "lorem.txt")
     print(r3)
 

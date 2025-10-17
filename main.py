@@ -97,6 +97,9 @@ You are a helpful AI coding agent.
 When a user asks a question or makes a request, make a function call plan. You can perform the following operations:
 
 - List files and directories
+- Read file contents
+- Execute Python files with optional arguments
+- Write or overwrite files
 
 All paths you provide should be relative to the working directory. You do not need to specify the working directory in your function calls as it is automatically injected for security reasons.
 """
@@ -112,14 +115,7 @@ if not api_key:
     sys.exit(1)
 
 client = genai.Client(api_key=api_key)
-response = client.models.generate_content(
-    model="gemini-2.0-flash-001",
-    contents=messages,
-    config=types.GenerateContentConfig(
-        tools=[available_functions],
-        system_instruction=system_prompt,
-        )  
-)
+
 def call_function(function_call_part, verbose=False):
 
     function_name = function_call_part.name
@@ -132,7 +128,7 @@ def call_function(function_call_part, verbose=False):
     func = dispatcher.get(function_name)
     if func is None:
         return types.Content(
-            role="tool",
+            role="user",
             parts=[types.Part.from_function_response(
                 name=function_name,
                 response={"error": f"Unknown function: {function_name}"},
@@ -147,7 +143,7 @@ def call_function(function_call_part, verbose=False):
     kwargs["working_directory"] = "./calculator"
     function_result = func(**kwargs)
     return types.Content(
-    role="tool",
+    role="user",
     parts=[types.Part.from_function_response(
         name=function_name,
         response={"result": function_result},
@@ -155,14 +151,30 @@ def call_function(function_call_part, verbose=False):
 )
 
 
-if "--verbose" in user_prompt:
-    print(f"User prompt: {user_prompt}")
-    print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-    print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
-if response.function_calls:
-    for call in response.function_calls:
-        function_call_result = call_function(call, verbose="--verbose" in user_prompt)
-        if "--verbose" in user_prompt:
-            print(f"-> {function_call_result.parts[0].function_response.response}")
-else:
-    print(response.text)
+for _ in range(20):
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.0-flash-001",
+            contents=messages,
+            config=types.GenerateContentConfig(
+                tools=[available_functions],
+                system_instruction=system_prompt,
+            ),    
+        )
+
+        for cand in response.candidates:
+            messages.append(cand.content)
+
+        if response.function_calls:
+            for call in response.function_calls:
+                tool_msg = call_function(call, verbose="--verbose" in user_prompt)
+                messages.append(tool_msg)
+            continue
+        if response.text:
+            print("Final response: ")
+            print(response.text)
+            break
+    except Exception as e:
+        print(f"Error: {e}")
+        break
+
