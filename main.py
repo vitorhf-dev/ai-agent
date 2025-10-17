@@ -3,12 +3,89 @@ import os
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-from functions.get_files_info import *
+from functions import *
 
 load_dotenv()
 if len(sys.argv) ==  1:
     print("Error, no prompt provided")
     sys.exit(1)
+
+schema_get_files_info = types.FunctionDeclaration(
+    name="get_files_info",
+    description="Lists files in the specified directory along with their sizes, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "directory": types.Schema(
+                type=types.Type.STRING,
+                description="The directory to list files from, relative to the working directory. If not provided, lists files in the working directory itself.",
+            ),
+        },
+    ),
+)
+
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Reads the file in the specified file path, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The directory of the file to be read, relative to the working directory."
+            ),
+        },
+        required=["file_path"],
+    ),
+)
+
+schema_write_file = types.FunctionDeclaration(
+    name="write_file",
+    description="Writes to a file in the designated file path, if the file doesn't exist, create it, constrained to the working directory",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "content": types.Schema(
+                type=types.Type.STRING,
+                description="Content to write to the file."
+            ),
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="Path to the file that you need to write on.",
+            ),
+        },
+        required=["file_path", "content"],
+    ),
+)
+
+schema_run_python_file = types.FunctionDeclaration(
+    name="run_python_file",
+    description="Runs a python file in the given path, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "args": types.Schema(
+                type=types.Type.STRING,
+                description="Optional CLI arguments to pass to the Python file.",
+            ),
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The directory to file to run, relative to the working directory."
+            ),
+        },
+        required=["file_path"],
+    ),
+)
+
+
+available_functions = types.Tool(
+    function_declarations=[
+        schema_get_file_content,
+        schema_get_files_info,
+        schema_write_file,
+        schema_run_python_file
+    ]
+)
 
 system_prompt =  """
 You are a helpful AI coding agent.
