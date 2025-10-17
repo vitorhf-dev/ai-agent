@@ -4,6 +4,10 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from functions import *
+from functions.get_file_content import get_file_content
+from functions.get_files_info import get_files_info
+from functions.write_file import write_file
+from functions.run_python_file import run_python_file
 
 load_dotenv()
 if len(sys.argv) ==  1:
@@ -116,6 +120,40 @@ response = client.models.generate_content(
         system_instruction=system_prompt,
         )  
 )
+def call_function(function_call_part, verbose=False):
+
+    function_name = function_call_part.name
+    dispatcher = {
+        "get_files_info": get_files_info,
+        "get_file_content": get_file_content,
+        "write_file": write_file,
+        "run_python_file": run_python_file,
+    }
+    func = dispatcher.get(function_name)
+    if func is None:
+        return types.Content(
+            role="tool",
+            parts=[types.Part.from_function_response(
+                name=function_name,
+                response={"error": f"Unknown function: {function_name}"},
+            )],
+        )
+    if verbose:
+        print(f"Calling function: {function_name}({function_call_part.args})")
+    else:
+        print(f" - Calling function: {function_name}")
+    
+    kwargs = function_call_part.args.copy()
+    kwargs["working_directory"] = "./calculator"
+    function_result = func(**kwargs)
+    return types.Content(
+    role="tool",
+    parts=[types.Part.from_function_response(
+        name=function_name,
+        response={"result": function_result},
+    )],
+)
+
 
 if "--verbose" in user_prompt:
     print(f"User prompt: {user_prompt}")
@@ -123,6 +161,8 @@ if "--verbose" in user_prompt:
     print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
 if response.function_calls:
     for call in response.function_calls:
-        print(f"Calling function: {call.name}({call.args})")
+        function_call_result = call_function(call, verbose="--verbose" in user_prompt)
+        if "--verbose" in user_prompt:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
 else:
     print(response.text)
